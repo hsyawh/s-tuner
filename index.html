@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="it" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>S-Tuner: accordatore e tracciatore della voce</title>
+<meta name="description" content="Accordatore per chitarra e tracciatore in tempo reale della voce cantata, con precisione al centesimo di semitono.">
+<meta name="theme-color" content="#14201d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <h1>S-Tuner</h1>
+  <div class="seg" role="group" aria-label="Modalità">
+    <button type="button" data-mode="tuner">Accordatore</button>
+    <button type="button" data-mode="voice">Voce</button>
+  </div>
+  <button type="button" id="openMenu" class="ghost">
+    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M2 5h9m5 0h2M2 10h2m5 0h9M2 15h8m5 0h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="13.5" cy="5" r="2.2"/><circle cx="6.5" cy="10" r="2.2"/><circle cx="12.5" cy="15" r="2.2"/></g></svg>
+    <span>Menu</span>
+  </button>
+</header>
+
+<main>
+  <section id="tuner" class="tuner" aria-label="Accordatore">
+    <div id="dial" class="dial">
+      <svg id="needleGauge" viewBox="0 0 640 300" role="img" aria-label="Lancetta da −50 a +50 centesimi"></svg>
+      <div id="ledGauge" class="led" aria-hidden="true"></div>
+      <div id="strobeGauge" class="strobe" aria-hidden="true"><i></i><i></i><i></i></div>
+    </div>
+    <div class="readout">
+      <div class="note"><span id="tNote">–</span><sub id="tOct"></sub></div>
+      <div class="cents"><span id="tCents">–</span><small>centesimi</small></div>
+    </div>
+    <p id="tHint" class="hint" role="status"></p>
+    <p id="tHz" class="hz"></p>
+    <div id="strings" class="strings" role="group" aria-label="Corde"></div>
+    <div class="row">
+      <label>Accordatura <select id="quickTuning"></select></label>
+      <button type="button" id="playNote" class="ghost">Suona la nota</button>
+    </div>
+  </section>
+
+  <section id="voice" class="voice" aria-label="Tracciatore della voce" hidden>
+    <div class="voicebar">
+      <div class="vnote"><span id="vNote">–</span><sub id="vOct"></sub></div>
+      <div class="vcents"><span id="vCents">–</span> <small>centesimi</small></div>
+      <div id="vHz" class="vhz"></div>
+      <div class="tools">
+        <button type="button" id="follow" class="ghost">Segui la voce</button>
+        <button type="button" id="pause" class="ghost">Pausa</button>
+        <button type="button" id="clear" class="ghost">Cancella</button>
+      </div>
+    </div>
+    <div class="rollwrap"><canvas id="roll" role="img" aria-label="Griglia delle note con il tracciato della voce nel tempo"></canvas></div>
+  </section>
+</main>
+
+<footer class="bar">
+  <button type="button" id="start" class="primary">Attiva il microfono</button>
+  <button type="button" id="demo" class="ghost">Prova la demo</button>
+  <p id="status" role="status"></p>
+</footer>
+
+<dialog id="menu" aria-labelledby="menuTitle">
+  <div class="menuhead"><h2 id="menuTitle">Personalizza</h2><button type="button" id="closeMenu" class="ghost">Chiudi</button></div>
+  <form id="settings"></form>
+  <button type="button" id="reset" class="ghost">Ripristina le impostazioni iniziali</button>
+</dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
