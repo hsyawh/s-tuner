@@ -1,5 +1,4 @@
 import { PitchDetector } from './pitch.js';
-import { midiToFreq } from './music.js';
 
 const MESSAGES = {
   NotAllowedError: 'Il microfono è bloccato. Consentilo nelle impostazioni del sito, poi riprova.',
@@ -45,20 +44,6 @@ export class AudioInput {
     this.connect(ctx.createMediaStreamSource(stream), 'mic');
   }
 
-  async startDemo() {
-    const ctx = await this.context();
-    this.stop();
-    this.osc = ctx.createOscillator();
-    this.osc.type = 'sawtooth';
-    const gain = ctx.createGain();
-    gain.gain.value = 0.2;
-    this.osc.connect(gain);
-    this.osc.start();
-    this.demoGain = gain;
-    this.demoStart = performance.now();
-    this.connect(gain, 'demo');
-  }
-
   connect(node, kind) {
     this.source = node;
     this.analyser = this.ctx.createAnalyser();
@@ -70,34 +55,11 @@ export class AudioInput {
 
   stop() {
     this.stream?.getTracks().forEach((t) => t.stop());
-    this.osc?.stop();
     this.source?.disconnect();
-    this.stream = this.osc = this.source = this.analyser = this.kind = null;
-  }
-
-  // Segnale sintetico: una corda che viene accordata, oppure una melodia con vibrato.
-  driveDemo(a4) {
-    const t = (performance.now() - this.demoStart) / 1000;
-    let midi, level = 0.2;
-    if (this.mode === 'tuner') {
-      const strings = [40, 45, 50, 55, 59, 64];
-      const u = t % 6;
-      midi = strings[Math.floor(t / 6) % 6] - 0.42 * Math.exp(-u * 0.9);
-      if (u > 5.6) level = 0;
-    } else {
-      const melody = [[57, 1], [59, .5], [60, 1], [64, 1.5], [62, .5], [60, .5], [59, 1.2], [null, .5], [60, .5], [62, .5], [64, 1], [65, .5], [64, 1.8], [null, .7]];
-      let u = t % melody.reduce((s, n) => s + n[1], 0), i = 0;
-      while (u >= melody[i][1]) u -= melody[i++][1];
-      const [n, len] = melody[i];
-      if (n === null) { level = 0; midi = 60; }
-      else midi = n - 0.8 * Math.exp(-u * 14) + (len >= 1 ? 0.3 * Math.min(1, u / .6) * Math.sin(u * 34) : 0) - 0.07;
-    }
-    this.osc.frequency.setValueAtTime(midiToFreq(midi, a4), this.ctx.currentTime);
-    this.demoGain.gain.setTargetAtTime(level, this.ctx.currentTime, 0.01);
+    this.stream = this.source = this.analyser = this.kind = null;
   }
 
   read(s) {
-    if (this.kind === 'demo') this.driveDemo(s.a4);
     if (performance.now() < this.toneUntil) return NaN; // non ascoltare la nota di riferimento
     this.analyser.getFloatTimeDomainData(this.buf);
     const range = this.mode === 'tuner' ? { fmin: 28, fmax: 1500 } : { fmin: 60, fmax: 2000 };

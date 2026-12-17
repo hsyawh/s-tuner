@@ -30,7 +30,7 @@ function applySettings(key) {
   menu.sync();
   $('quickTuning').value = s.tuning;
   $('vHz').hidden = !s.showHz;
-  if ((key === 'device' || key === null) && audio.kind === 'mic') start('mic');
+  if ((key === 'device' || key === null) && audio.kind === 'mic') start();
   requestDraw();
 }
 
@@ -88,25 +88,24 @@ function setPaused(on) {
 function updateControls(error) {
   const k = audio.kind;
   $('start').textContent = k === 'mic' ? 'Spegni il microfono' : 'Attiva il microfono';
-  $('demo').textContent = k === 'demo' ? 'Ferma la demo' : 'Prova la demo';
   $('pause').disabled = !k;
   $('pause').textContent = paused && k ? 'Riprendi' : 'Pausa';
   $('follow').setAttribute('aria-pressed', roll.follow);
   $('status').className = error ? 'error' : '';
   $('status').textContent = error ||
-    (k === 'demo' ? 'Demo: il segnale è sintetico, il microfono è spento.'
-      : k === 'mic' ? (mode === 'voice' ? 'In ascolto. Metti in pausa per sfogliare il tracciato.' : 'In ascolto.')
+    (k === 'mic' ? (mode === 'voice' ? 'In ascolto. Metti in pausa per sfogliare il tracciato.' : 'In ascolto.')
       : 'L’audio resta sul tuo dispositivo e non viene registrato.');
 }
 
 let starting = false;
-async function start(kind) {
+async function start() {
   if (starting) return;
   starting = true;
   let error;
   try {
-    if (kind === 'mic') { $('status').textContent = 'Consenti l’uso del microfono…'; await audio.startMic(s.device); listDevices(); }
-    else await audio.startDemo();
+    $('status').textContent = 'Consenti l’uso del microfono…';
+    await audio.startMic(s.device);
+    listDevices();
     tuner.reset();
     last = 0;
     if (mode === 'voice') setPaused(false);
@@ -135,8 +134,7 @@ async function listDevices() {
 $('quickTuning').append(...Object.entries(TUNINGS).map(([k, v]) => new Option(v[0], k)));
 $('quickTuning').onchange = (e) => setSetting('tuning', e.target.value);
 document.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
-$('start').onclick = () => (audio.kind === 'mic' ? stop() : start('mic'));
-$('demo').onclick = () => (audio.kind === 'demo' ? stop() : start('demo'));
+$('start').onclick = () => (audio.kind === 'mic' ? stop() : start());
 $('playNote').onclick = () => audio.playTone(midiToFreq(tuner.reference(), s.a4));
 $('pause').onclick = () => { setPaused(!paused); updateControls(); };
 $('clear').onclick = () => { roll.clear(); requestDraw(); };
