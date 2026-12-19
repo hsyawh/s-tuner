@@ -1,5 +1,6 @@
 import { noteName, octave, midiToFreq, formatCents, formatNumber, TUNINGS, parseTuning } from './music.js';
 import { settings as s } from './settings.js';
+import { Particles } from './particles.js';
 
 const $ = (id) => document.getElementById(id);
 const CX = 320, CY = 330, R = 250, DEG = 0.9; // gradi per centesimo
@@ -14,7 +15,7 @@ export class Tuner {
     this.raw = [];
     this.value = NaN;
     this.needle = 0;
-    this.strobe = 0;
+    this.particles = new Particles($('particleGauge'));
     this.leds = Array.from({ length: LEDS }, (_, i) => {
       const n = document.createElement('i');
       if (i === LEDS >> 1) n.className = 'mid';
@@ -47,12 +48,16 @@ export class Tuner {
       const b = document.createElement('button');
       b.type = 'button';
       const num = document.createElement('small');
-      num.textContent = `corda ${notes.length - i}`;
+      const word = document.createElement('span');
+      word.className = 'word';
+      word.textContent = 'corda ';
+      num.append(word, String(notes.length - i));
       b.append(noteName(m, s) + octave(m), num);
       b.onclick = () => { this.locked = this.locked === i ? null : i; this.reset(); this.paint(); this.onchange?.(); };
       return b;
     });
     $('strings').replaceChildren(...this.buttons);
+    $('strings').style.setProperty('--cols', notes.length > 8 ? Math.ceil(notes.length / 2) : notes.length || 1);
     $('strings').hidden = !notes.length;
     this.paint();
   }
@@ -67,6 +72,7 @@ export class Tuner {
       if (this.silent > 2.5) this.value = NaN; // l'ultima lettura resta visibile per un attimo
       return;
     }
+    if (this.silent > 0.15) this.fresh = true; // nuovo attacco
     this.silent = 0;
     this.raw.push(midi);
     if (this.raw.length > 5) this.raw.shift();
@@ -94,7 +100,7 @@ export class Tuner {
   reference() { return this.target()?.midi ?? tuningNotes()[0] ?? 69; }
 
   // Aggiorna lo schermo; dt in secondi. Restituisce true finché la lancetta si muove.
-  paint(dt = 0) {
+  paint(dt = 0, level = 0) {
     const t = this.target();
     const has = t && Number.isFinite(this.value);
     const cents = has ? (this.value - t.midi) * 100 : 0;
@@ -128,10 +134,11 @@ export class Tuner {
         n.classList.toggle('good', good);
       });
     }
-    if (s.gauge === 'strobe' && !idle) {
-      this.strobe += Math.max(-60, Math.min(60, cents)) * dt * 6; // fermo = intonata
-      [...$('strobeGauge').children].forEach((n) => { n.style.backgroundPositionX = (this.strobe % 120).toFixed(1) + 'px'; });
+    let alive = false;
+    if (s.gauge === 'particles') {
+      if (has && (this.fresh || t.midi !== this.lastMidi)) { this.particles.newHue(); this.fresh = false; this.lastMidi = t.midi; }
+      alive = this.particles.draw(has ? cents : NaN, level, s.tolerance, dt);
     }
-    return Math.abs(goal - this.needle) > 0.05;
+    return alive || Math.abs(goal - this.needle) > 0.05;
   }
 }

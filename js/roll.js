@@ -22,7 +22,7 @@ export class Roll {
 
   colors() {
     const st = getComputedStyle(document.documentElement);
-    this.k = Object.fromEntries(['bg', 'panel', 'line', 'text', 'soft', 'accent', 'ok', 'warn', 'bad', 'row', 'row-black', 'row-scale', 'row-root']
+    this.k = Object.fromEntries(['bg', 'panel', 'line', 'text', 'soft', 'accent', 'ok', 'warn', 'bad', 'row', 'row-black', 'row-scale', 'row-root', 'on-accent']
       .map((n) => [n, st.getPropertyValue('--' + n).trim()]));
     this.font = getComputedStyle(document.body).fontFamily;
   }
@@ -219,7 +219,7 @@ export class Roll {
       g.fillStyle = light ? '#bccac2' : '#8fa096';
       g.fillRect(0, Math.round(top + rowH), KEYS, 1);
       if (rowH >= 12 || pitchClass(m) === 0) {
-        g.fillStyle = on ? (light ? '#fff' : '#10201c') : b ? '#c9d5cd' : '#17231f';
+        g.fillStyle = on ? k['on-accent'] : b ? '#c9d5cd' : '#17231f';
         g.fillText(noteName(m, s) + (pitchClass(m) === 0 ? octave(m) : ''), KEYS - 6, top + rowH / 2 + 1);
       }
     }

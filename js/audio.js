@@ -60,10 +60,13 @@ export class AudioInput {
   }
 
   read(s) {
+    this.level = 0;
     if (performance.now() < this.toneUntil) return NaN; // non ascoltare la nota di riferimento
     this.analyser.getFloatTimeDomainData(this.buf);
     const range = this.mode === 'tuner' ? { fmin: 28, fmax: 1500 } : { fmin: 60, fmax: 2000 };
-    return this.detector.detect(this.buf, { ...range, gateDb: s.gate }).freq;
+    const { freq, db } = this.detector.detect(this.buf, { ...range, gateDb: s.gate });
+    this.level = Math.max(0, Math.min(1, (db - s.gate) / 35)); // intensità sopra la soglia
+    return freq;
   }
 
   async playTone(freq, seconds = 1.8) {

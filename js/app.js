@@ -1,5 +1,6 @@
-import { settings as s, onChange, setSetting, resetSettings, buildMenu, ACCENTS } from './settings.js';
+import { settings as s, onChange, setSetting, resetSettings, buildMenu, currentSkin, ACCENTS } from './settings.js';
 import { freqToMidi, midiToFreq, noteName, octave, formatCents, formatNumber, TUNINGS } from './music.js';
+import { skinVars, isLight } from './skins.js';
 import { AudioInput } from './audio.js';
 import { Tuner } from './tuner.js';
 import { Roll } from './roll.js';
@@ -15,11 +16,10 @@ const roll = new Roll($('roll'), requestDraw);
 const menu = buildMenu($('settings'));
 
 function applyTheme() {
-  const light = s.theme === 'light' || (s.theme === 'auto' && systemLight.matches);
-  const root = document.documentElement;
+  const skin = currentSkin(), light = isLight(skin), root = document.documentElement;
   root.dataset.theme = light ? 'light' : 'dark';
-  root.style.setProperty('--accent', ACCENTS[s.accent][light ? 1 : 0]);
-  document.querySelector('meta[name=theme-color]').content = light ? '#e6ece8' : '#14201d';
+  for (const [k, v] of Object.entries(skinVars(skin, ACCENTS[s.accent]?.[light ? 1 : 0]))) root.style.setProperty('--' + k, v);
+  document.querySelector('meta[name=theme-color]').content = skin.bg;
 }
 
 function applySettings(key) {
@@ -46,7 +46,7 @@ function tick(ts) {
     else roll.push(midi, dt);
   }
   let moving = false;
-  if (mode === 'tuner') moving = tuner.paint(Math.min(dt, 0.1));
+  if (mode === 'tuner') moving = tuner.paint(Math.min(dt, 0.1), listening ? audio.level : 0);
   else { roll.draw(); paintVoice(); }
   if (listening || moving) { last = ts; requestDraw(); } else last = 0;
 }
@@ -147,7 +147,7 @@ $('openMenu').onclick = () => $('menu').showModal();
 $('closeMenu').onclick = () => $('menu').close();
 $('menu').onclick = (e) => { if (e.target === $('menu') && e.clientX < $('menu').getBoundingClientRect().left) $('menu').close(); };
 $('reset').onclick = () => resetSettings();
-systemLight.addEventListener('change', () => applySettings('theme'));
+systemLight.addEventListener('change', () => applySettings('skin'));
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && audio.kind) { audio.context().catch(() => {}); navigator.wakeLock?.request('screen').then((l) => { wakeLock = l; }, () => {}); }
 });

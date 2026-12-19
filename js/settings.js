@@ -1,6 +1,8 @@
 import { TUNINGS, SCALES, noteName, parseTuning, formatNumber } from './music.js';
+import { SKINS, customSkin } from './skins.js';
 
-const KEY = 's-tuner.impostazioni';
+const KEY = 's-tuner.impostazioni'; // copia locale
+const COOKIE = 's-tuner';
 // Ogni colore ha una variante per il tema scuro e una per il chiaro.
 export const ACCENTS = {
   ambra: ['#f2b134', '#9c5800'], verde: ['#5fd0b5', '#0b6f5a'], corallo: ['#ff8f76', '#b8391e'],
@@ -10,15 +12,19 @@ const opts = (o) => Object.entries(o).map(([k, v]) => [k, v[0]]);
 
 export const SCHEMA = [
   ['Aspetto', [
-    { key: 'theme', label: 'Tema', def: 'dark', options: [['dark', 'Scuro'], ['light', 'Chiaro'], ['auto', 'Come il sistema']] },
-    { key: 'accent', label: 'Colore', def: 'ambra', type: 'swatch' },
+    { key: 'skin', label: 'Skin', def: 'tolex', type: 'skin', options: [...Object.entries(SKINS).map(([k, v]) => [k, v.name]), ['auto', 'Come il sistema'], ['custom', 'Personale']] },
+    { key: 'skinBg', label: 'Sfondo', def: '#26203a', type: 'color', show: (s) => s.skin === 'custom' },
+    { key: 'skinAccent', label: 'Colore principale', def: '#ffc857', type: 'color', show: (s) => s.skin === 'custom' && s.accent === 'skin' },
+    { key: 'skinDial', label: 'Quadrante', def: '#f4e3ff', type: 'color', show: (s) => s.skin === 'custom' },
+    { key: 'skinNeedle', label: 'Lancetta', def: '#b3235a', type: 'color', show: (s) => s.skin === 'custom' },
+    { key: 'accent', label: 'Colore dei comandi', def: 'skin', type: 'swatch' },
     { key: 'notation', label: 'Nomi delle note', def: 'it', options: [['it', 'Do Re Mi'], ['en', 'C D E']] },
     { key: 'accidentals', label: 'Alterazioni', def: 'sharp', options: [['sharp', 'Diesis ♯'], ['flat', 'Bemolli ♭']] },
     { key: 'decimals', label: 'Decimali dei centesimi', def: '1', options: [['0', 'Nessuno'], ['1', 'Uno'], ['2', 'Due']] },
     { key: 'showHz', label: 'Mostra gli hertz', def: true },
   ]],
   ['Accordatore', [
-    { key: 'gauge', label: 'Indicatore', def: 'needle', options: [['needle', 'Lancetta'], ['led', 'Barra a LED'], ['strobe', 'Stroboscopio'], ['none', 'Solo numeri']] },
+    { key: 'gauge', label: 'Indicatore', def: 'needle', options: [['needle', 'Lancetta'], ['led', 'Barra a LED'], ['particles', 'Particelle'], ['none', 'Solo numeri']] },
     { key: 'tuning', label: 'Accordatura', def: 'standard', options: opts(TUNINGS) },
     { key: 'customTuning', label: 'Accordatura personale', def: 'E2 A2 D3 G3 B3 E4', type: 'text',
       help: 'Dalla corda più grave, per esempio D2 A2 D3 oppure Re2 La2 Re3.', show: (s) => s.tuning === 'custom' },
@@ -50,17 +56,43 @@ const DEFAULTS = Object.fromEntries(FIELDS.map((f) => [f.key, f.def]));
 function valid(f, v) {
   if (typeof v !== typeof f.def) return false;
   if (f.min !== undefined) return Number.isFinite(v) && v >= f.min && v <= f.max;
-  if (f.type === 'swatch') return v in ACCENTS;
+  if (f.type === 'swatch') return v === 'skin' || v in ACCENTS;
+  if (f.type === 'color') return /^#[0-9a-f]{6}$/i.test(v);
   if (f.type === 'text') return !!parseTuning(v);
   if (Array.isArray(f.options)) return f.options.some(([k]) => k === v);
   return true;
 }
 
 export const settings = { ...DEFAULTS };
-try {
-  const saved = JSON.parse(localStorage.getItem(KEY)) || {};
-  for (const f of FIELDS) if (valid(f, saved[f.key])) settings[f.key] = saved[f.key];
-} catch { /* memoria assente o illeggibile: restano i valori iniziali */ }
+const systemLight = matchMedia('(prefers-color-scheme: light)');
+export const skinFor = (id) => (id === 'custom' ? customSkin(settings) : SKINS[id === 'auto' ? (systemLight.matches ? 'avorio' : 'tolex') : id]);
+export const currentSkin = () => skinFor(settings.skin);
+
+function load() {
+  try {
+    const local = JSON.parse(localStorage.getItem(KEY)) || {};
+    const raw = document.cookie.split('; ').find((c) => c.startsWith(COOKIE + '='));
+    const saved = raw ? { device: local.device, ...JSON.parse(decodeURIComponent(raw.slice(COOKIE.length + 1))) } : local;
+    // Impostazioni delle versioni precedenti
+    if (saved.theme) {
+      saved.skin ??= { light: 'avorio', auto: 'auto' }[saved.theme] || 'tolex';
+      if (saved.accent === 'ambra') saved.accent = 'skin';
+    }
+    if (saved.gauge === 'strobe') saved.gauge = 'particles';
+    return saved;
+  } catch { return {}; /* memoria assente o illeggibile: restano i valori iniziali */ }
+}
+const saved = load();
+for (const f of FIELDS) if (valid(f, saved[f.key])) settings[f.key] = saved[f.key];
+save(); // rinnova la scadenza del cookie a ogni visita
+
+function save() {
+  const { device, ...rest } = settings; // l'identificativo del microfono resta solo sul dispositivo
+  const path = location.pathname.replace(/[^/]*$/, '');
+  const secure = location.protocol === 'https:' ? '; Secure' : '';
+  try { document.cookie = `${COOKIE}=${encodeURIComponent(JSON.stringify(rest))}; Path=${path}; Max-Age=31536000; SameSite=Lax${secure}`; } catch { /* cookie bloccati */ }
+  try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* navigazione privata */ }
+}
 
 const listeners = [];
 export const onChange = (fn) => listeners.push(fn);
@@ -73,7 +105,7 @@ export function resetSettings() {
   commit(null);
 }
 function commit(key) {
-  try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* navigazione privata */ }
+  save();
   listeners.forEach((fn) => fn(key));
 }
 
@@ -97,14 +129,30 @@ export function buildMenu(form) {
       let input;
       if (f.type === 'swatch') {
         input = el('div', { className: 'swatches', id, role: 'group', ariaLabel: f.label });
-        for (const name of Object.keys(ACCENTS)) {
-          const b = el('button', { type: 'button', ariaLabel: name, title: name, onclick: () => setSetting(f.key, name) });
+        for (const name of ['skin', ...Object.keys(ACCENTS)]) {
+          const title = name === 'skin' ? 'della skin' : name;
+          const b = el('button', { type: 'button', ariaLabel: title, title, onclick: () => setSetting(f.key, name) });
           input.append(b);
           sync.push(() => {
             b.setAttribute('aria-pressed', settings.accent === name);
-            b.style.background = ACCENTS[name][document.documentElement.dataset.theme === 'light' ? 1 : 0];
+            b.style.background = name === 'skin' ? currentSkin().accent : ACCENTS[name][document.documentElement.dataset.theme === 'light' ? 1 : 0];
           });
         }
+      } else if (f.type === 'skin') {
+        box.classList.add('wide');
+        input = el('div', { className: 'skins', id, role: 'group', ariaLabel: f.label });
+        for (const [k, name] of f.options) {
+          const art = el('span'), b = el('button', { type: 'button', onclick: () => setSetting(f.key, k) }, art, name);
+          input.append(b);
+          sync.push(() => {
+            const c = skinFor(k);
+            b.setAttribute('aria-pressed', settings.skin === k);
+            art.innerHTML = `<svg viewBox="0 0 90 52" aria-hidden="true"><rect width="90" height="52" fill="${c.bg}"/><rect x="9" y="7" width="72" height="27" rx="4" fill="${c.dial}"/><path d="M45 34 57 12" stroke="${c.needle}" stroke-width="2.5"/><rect x="9" y="40" width="30" height="6" rx="3" fill="${c.accent}"/><rect x="44" y="40" width="37" height="6" rx="3" fill="${c.panel}"/></svg>`;
+          });
+        }
+      } else if (f.type === 'color') {
+        input = el('input', { id, type: 'color', oninput: () => setSetting(f.key, input.value) });
+        sync.push(() => { input.value = settings[f.key]; });
       } else if (f.options || f.type === 'device') {
         input = el('select', { id, onchange: () => setSetting(f.key, input.value) });
         const fill = (list) => {
